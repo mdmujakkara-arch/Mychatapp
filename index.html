@@ -10,3 +10,14 @@
 if(localStorage.getItem("user"))loginBox.style.display="none";
 function login(){if(!name.value||!email.value||!pass.value)return alert("সব পূরণ করো");localStorage.setItem("user",name.value);loginBox.style.display="none";alert("স্বাগতম "+name.value)}
 </script>
+<script>
+function login(){
+  var n=document.getElementById("name").value;
+  var e=document.getElementById("email").value;
+  var p=document.getElementById("pass").value;
+  if(!n||!e||!p) return alert("সব পূরণ করো");
+  localStorage.setItem("user",n);
+  document.getElementById("loginBox").style.display="none";
+  alert("স্বাগতম "+n);
+}
+</script>
