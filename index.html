@@ -45,4 +45,75 @@ const DB="https://mychatapp-294b1-default-rtdb.firebaseio.com";
 let me=JSON.parse(localStorage.getItem("me")||"null"),peer,timer,pc,cp,pend,handled=0,seen={},myPhoto="";
 const $=i=>document.getElementById(i),clean=n=>n.replace(/\D/g,"").replace(/^880/,"0");
 async function req(p,m,b){let r=await fetch(DB+p+".json",{method:m||"GET",body:b?JSON.stringify(b):null});return r.json()}
-function shrink(f,s,cb){let i=new Image();
+function shrink(f,s,cb){let i=new Image();i.onload=()=>{let k=Math.min(1,s/i.width),c=document.createElement("canvas");
+c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);
+cb(c.toDataURL("image/jpeg"))};i.src=URL.createObjectURL(f)}
+function pick(x){if(x.files[0])shrink(x.files[0],250,d=>{myPhoto=d;$("pv").src=d;$("pv").style.display="block"})}
+function show(id){document.querySelectorAll(".page").forEach(p=>p.style.display="none");$(id).style.display="block";
+$("back").textContent=id=="chat"?"← ফিরো":"";$("out").style.display=id=="login"?"none":"block";
+if(id!="chat")$("hp").style.display="none"}
+function logout(){if(confirm("লগআউট করতায় নি?")){localStorage.removeItem("me");location.reload()}}
+async function login(){let n=$("name").value.trim(),num=clean($("num").value),pin=$("pin").value.trim();
+if(!n||num.length<11||pin.length<4)return alert("নাম, ঠিক নম্বর, ৪ সংখ্যার PIN দাও");
+let old=await req("/users/"+num);
+if(old&&old.pin&&old.pin!=pin)return alert("PIN ভুল");
+me={name:n,num:num,pin:pin,photo:myPhoto||(old?old.photo||"":"")};
+await req("/users/"+num,"PUT",me);localStorage.setItem("me",JSON.stringify(me));
+showList();setInterval(checkIn,2000)}
+const contacts=()=>JSON.parse(localStorage.getItem("contacts_"+me.num)||"[]");
+async function showList(){clearInterval(timer);peer=null;$("title").textContent="MyChatApp";show("list");
+let box=$("contacts");box.innerHTML="";let l=contacts();
+if(!l.length)box.innerHTML="<p>+ বাটনে মারিয়া নম্বর দাও</p>";
+for(let c of l){let u=await req("/users/"+c.num);if(u)c=u;
+let d=document.createElement("div");d.className="chat";
+d.innerHTML=c.photo?'<img class="av" src="'+c.photo+'">':'<div class="av">👤</div>';
+let s=document.createElement("span");s.textContent=c.name+" ("+c.num+")";d.appendChild(s);
+d.onclick=()=>openChat(c);box.appendChild(d)}}
+async function addPerson(){let num=clean(prompt("তার নম্বর লেখো")||"");
+if(!num||num==me.num)return alert("ঠিক নম্বর দাও");
+let u=await req("/users/"+num);if(!u)return alert("এই নম্বরে অ্যাকাউন্ট নাই");
+let l=contacts().filter(c=>c.num!=num);l.push(u);
+localStorage.setItem("contacts_"+me.num,JSON.stringify(l));openChat(u)}
+const cid=()=>[me.num,peer.num].sort().join("_");
+function openChat(c){peer=c;$("title").textContent=c.name;show("chat");
+if(c.photo){$("hp").src=c.photo;$("hp").style.display="block"}
+loadMsgs();clearInterval(timer);timer=setInterval(loadMsgs,2000)}
+async function loadMsgs(){if(!peer)return;let data=await req("/chats/"+cid())||{},box=$("msgs");
+box.innerHTML="";Object.values(data).sort((a,b)=>a.time-b.time).forEach(m=>{
+let d=document.createElement("div");d.className="msg "+(m.from==me.num?"me":"other");
+if(m.type=="image"){let i=document.createElement("img");i.src=m.data;d.appendChild(i)}
+else d.textContent=m.text;box.appendChild(d)});box.scrollTop=box.scrollHeight}
+async function post(m){m.from=me.num;m.time=Date.now();await req("/chats/"+cid(),"POST",m);loadMsgs()}
+function sendMsg(){let t=$("text").value.trim();if(!t)return;$("text").value="";post({type:"text",text:t})}
+function sendPhoto(x){if(x.files[0])shrink(x.files[0],800,d=>post({type:"image",data:d}))}
+async function makePC(t){pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+let s=await navigator.mediaDevices.getUserMedia({audio:true,video:t=="video"});
+s.getTracks().forEach(x=>pc.addTrack(x,s));$("local").srcObject=s;
+pc.ontrack=e=>$("remote").srcObject=e.streams[0];
+pc.onicecandidate=e=>{if(e.candidate)req("/signals/"+cp+"/cand/"+me.num,"POST",e.candidate)}}
+async function pollCand(){let d=await req("/signals/"+me.num+"/cand/"+cp)||{};
+for(let k in d)if(!seen[k]){seen[k]=1;try{await pc.addIceCandidate(d[k])}catch(e){}}}
+async function startCall(t){cp=peer.num;seen={};
+await req("/signals/"+cp,"DELETE");await req("/signals/"+me.num,"DELETE");
+show("call");$("callT").textContent=peer.name+"-রে কল যার...";
+try{await makePC(t)}catch(e){alert("Allow মারো");return location.reload()}
+let o=await pc.createOffer();await pc.setLocalDescription(o);
+await req("/signals/"+cp+"/offer","PUT",{from:me.num,fromName:me.name,type:t,sdp:o.sdp,time:Date.now()});
+setInterval(async()=>{let a=await req("/signals/"+me.num+"/answer");
+if(a&&!pc.currentRemoteDescription)await pc.setRemoteDescription({type:"answer",sdp:a.sdp});
+pollCand()},1500)}
+async function checkIn(){if(!me||pc||pend)return;let o=await req("/signals/"+me.num+"/offer");
+if(o&&o.time>handled){pend=o;$("inT").textContent=o.fromName+" কল দিরা";
+$("incoming").style.display="block"}}
+async function acceptCall(){let o=pend;pend=null;handled=o.time;
+$("incoming").style.display="none";cp=o.from;seen={};show("call");
+try{await makePC(o.type)}catch(e){alert("Allow মারো");return location.reload()}
+await pc.setRemoteDescription({type:"offer",sdp:o.sdp});
+let a=await pc.createAnswer();await pc.setLocalDescription(a);
+await req("/signals/"+cp+"/answer","PUT",{sdp:a.sdp});setInterval(pollCand,1500)}
+async function rejectCall(){handled=pend.time;pend=null;$("incoming").style.display="none";
+await req("/signals/"+me.num+"/offer","DELETE")}
+async function endCall(){await req("/signals/"+cp,"DELETE");
+await req("/signals/"+me.num,"DELETE");location.reload()}
+if(me){showList();setInterval(checkIn,2000)}else show("login");
+</script></body></html>
