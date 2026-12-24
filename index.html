@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
@@ -11,7 +11,7 @@ header{background:#075e54;color:#fff;padding:14px;font-size:20px;display:flex;ju
 input{width:100%;padding:13px;margin:8px 0;box-sizing:border-box;border:1px solid #ccc;border-radius:8px;font-size:16px}
 button{background:#25d366;border:0;padding:13px 18px;border-radius:8px;font-size:16px;width:100%}
 .chat{background:#fff;padding:16px;margin:8px 0;border-radius:8px;font-size:18px}
-#msgs{height:63vh;overflow:auto;padding:10px}
+#msgs{height:58vh;overflow:auto;padding:10px}
 .msg{background:#fff;padding:9px 12px;margin:6px;border-radius:8px;max-width:75%;clear:both}
 .msg img{max-width:100%;border-radius:8px;display:block}
 .me{background:#dcf8c6;float:right}
@@ -20,10 +20,24 @@ button{background:#25d366;border:0;padding:13px 18px;border-radius:8px;font-size
 .send button{width:85px}
 #photoBtn{width:55px;font-size:22px}
 #plus{width:58px;height:58px;border-radius:50%;font-size:30px;position:fixed;right:20px;bottom:25px}
+.callbar{display:flex;gap:8px;padding:8px}
+.callbar button{font-size:20px}
+#remote{width:100%;height:60vh;background:#000;border-radius:10px}
+#local{width:110px;height:150px;background:#222;border-radius:10px;position:fixed;right:15px;bottom:110px;object-fit:cover}
+#endBtn{background:#e53935;color:#fff;margin-top:10px}
+#incoming{background:#fff;padding:16px;margin:10px;border-radius:10px;display:none;text-align:center}
+#incoming button{margin:5px 0}
+#rejectBtn{background:#e53935;color:#fff}
 </style>
 </head>
 <body>
 <header><span id="title">MyChatApp</span><span id="back" onclick="showList()"></span><span id="out" onclick="logout()">লগআউট</span></header>
+
+<div id="incoming">
+<h3 id="incomingText"></h3>
+<button onclick="acceptCall()">✅ কল ধরো</button>
+<button id="rejectBtn" onclick="rejectCall()">❌ কাটো</button>
+</div>
 
 <div id="login" class="page">
 <h3>লগিন করো</h3>
@@ -39,6 +53,10 @@ button{background:#25d366;border:0;padding:13px 18px;border-radius:8px;font-size
 </div>
 
 <div id="chat" class="page" style="padding:0">
+<div class="callbar">
+<button onclick="startCall('audio')">📞 অডিও কল</button>
+<button onclick="startCall('video')">🎥 ভিডিও কল</button>
+</div>
 <div id="msgs"></div>
 <div class="send">
 <button id="photoBtn" onclick="document.getElementById('file').click()">📷</button>
@@ -48,10 +66,17 @@ button{background:#25d366;border:0;padding:13px 18px;border-radius:8px;font-size
 </div>
 </div>
 
+<div id="call" class="page">
+<h3 id="callText">কল চলতেছে...</h3>
+<video id="remote" autoplay playsinline></video>
+<video id="local" autoplay playsinline muted></video>
+<button id="endBtn" onclick="endCall()">📴 কল কাটো</button>
+</div>
+
 <script>
 const DB="https://mychatapp-294b1-default-rtdb.firebaseio.com";
 let me=JSON.parse(localStorage.getItem("me")||"null");
-let peer=null,timer=null;
+let peer=null,timer=null,pc=null,localStream=null,callPeer=null,pendingOffer=null,handledTime=0,seenCand={},pollTimer=null;
 
 function clean(n){return n.replace(/\D/g,"").replace(/^880/,"0")}
 function show(id){
@@ -72,7 +97,7 @@ async function login(){
  me={name:name,num:num};
  await fetch(DB+"/users/"+num+".json",{method:"PUT",body:JSON.stringify(me)});
  localStorage.setItem("me",JSON.stringify(me));
- showList();
+ showList();setInterval(checkIncoming,2000);
 }
 function contacts(){return JSON.parse(localStorage.getItem("contacts_"+me.num)||"[]")}
 function showList(){
@@ -118,9 +143,7 @@ async function loadMsgs(){
   if(m.type=="image"){
    let img=document.createElement("img");
    img.src=m.data;d.appendChild(img);
-  }else{
-   d.textContent=m.text;
-  }
+  }else d.textContent=m.text;
   box.appendChild(d);
  });
  box.scrollTop=box.scrollHeight;
@@ -133,24 +156,4 @@ async function postMsg(m){
 function sendMsg(){
  let input=document.getElementById("text");
  let text=input.value.trim();if(!text)return;
- input.value="";
- postMsg({type:"text",text:text});
-}
-function sendPhoto(input){
- let file=input.files[0];if(!file)return;
- let img=new Image();
- img.onload=function(){
-  let scale=Math.min(1,800/img.width);
-  let canvas=document.createElement("canvas");
-  canvas.width=img.width*scale;
-  canvas.height=img.height*scale;
-  canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
-  postMsg({type:"image",data:canvas.toDataURL("image/jpeg",0.7)});
- };
- img.src=URL.createObjectURL(file);
- input.value="";
-}
-if(me)showList();else show("login");
-</script>
-</body>
-</html>
+ input.value="";postMsg({type:"text",text
