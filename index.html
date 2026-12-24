@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
@@ -11,12 +11,14 @@ header{background:#075e54;color:#fff;padding:14px;font-size:20px;display:flex;ju
 input{width:100%;padding:13px;margin:8px 0;box-sizing:border-box;border:1px solid #ccc;border-radius:8px;font-size:16px}
 button{background:#25d366;border:0;padding:13px 18px;border-radius:8px;font-size:16px;width:100%}
 .chat{background:#fff;padding:16px;margin:8px 0;border-radius:8px;font-size:18px}
-#msgs{height:65vh;overflow:auto;padding:10px}
+#msgs{height:63vh;overflow:auto;padding:10px}
 .msg{background:#fff;padding:9px 12px;margin:6px;border-radius:8px;max-width:75%;clear:both}
+.msg img{max-width:100%;border-radius:8px;display:block}
 .me{background:#dcf8c6;float:right}
 .other{float:left}
 .send{display:flex;gap:6px;padding:8px}
-.send button{width:90px}
+.send button{width:85px}
+#photoBtn{width:55px;font-size:22px}
 #plus{width:58px;height:58px;border-radius:50%;font-size:30px;position:fixed;right:20px;bottom:25px}
 </style>
 </head>
@@ -39,6 +41,8 @@ button{background:#25d366;border:0;padding:13px 18px;border-radius:8px;font-size
 <div id="chat" class="page" style="padding:0">
 <div id="msgs"></div>
 <div class="send">
+<button id="photoBtn" onclick="document.getElementById('file').click()">📷</button>
+<input type="file" id="file" accept="image/*" style="display:none" onchange="sendPhoto(this)">
 <input id="text" placeholder="মেসেজ লেখো">
 <button onclick="sendMsg()">পাঠাও</button>
 </div>
@@ -111,19 +115,40 @@ async function loadMsgs(){
  Object.values(data).sort((a,b)=>a.time-b.time).forEach(m=>{
   let d=document.createElement("div");
   d.className="msg "+(m.from==me.num?"me":"other");
-  d.textContent=m.text;box.appendChild(d);
+  if(m.type=="image"){
+   let img=document.createElement("img");
+   img.src=m.data;d.appendChild(img);
+  }else{
+   d.textContent=m.text;
+  }
+  box.appendChild(d);
  });
  box.scrollTop=box.scrollHeight;
 }
-async function sendMsg(){
+async function postMsg(m){
+ m.from=me.num;m.time=Date.now();
+ await fetch(DB+"/chats/"+chatId()+".json",{method:"POST",body:JSON.stringify(m)});
+ loadMsgs();
+}
+function sendMsg(){
  let input=document.getElementById("text");
  let text=input.value.trim();if(!text)return;
  input.value="";
- await fetch(DB+"/chats/"+chatId()+".json",{
-  method:"POST",
-  body:JSON.stringify({from:me.num,text:text,time:Date.now()})
- });
- loadMsgs();
+ postMsg({type:"text",text:text});
+}
+function sendPhoto(input){
+ let file=input.files[0];if(!file)return;
+ let img=new Image();
+ img.onload=function(){
+  let scale=Math.min(1,800/img.width);
+  let canvas=document.createElement("canvas");
+  canvas.width=img.width*scale;
+  canvas.height=img.height*scale;
+  canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+  postMsg({type:"image",data:canvas.toDataURL("image/jpeg",0.7)});
+ };
+ img.src=URL.createObjectURL(file);
+ input.value="";
 }
 if(me)showList();else show("login");
 </script>
