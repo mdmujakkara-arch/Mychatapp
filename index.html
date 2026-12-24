@@ -1,1 +1,125 @@
-<!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My Chat App</title><style>body{font-family:sans-serif;background:#ece5dd;margin:0} .box{max-width:400px;margin:60px auto;background:#fff;padding:25px;border-radius:15px} input{width:100%;padding:12px;margin:8px 0;box-sizing:border-box} button{width:100%;padding:12px;background:#075e54;color:#fff;border:0;border-radius:8px} #chat{display:none;height:100vh;flex-direction:column} #msgs{flex:1;overflow:auto;padding:15px} .m{background:#dcf8c6;padding:10px;margin:8px;border-radius:10px} #bar{display:flex;padding:10px;background:#fff} #bar input{flex:1} #bar button{width:80px}</style></head><body><div class="box" id="login"><h2>💬 My Chat App</h2><input id="name" placeholder="তোমার নাম"><input id="email" placeholder="ইমেইল"><input id="pass" type="password" placeholder="পাসওয়ার্ড"><button onclick="doLogin()">লগইন করো</button></div><div id="chat"><div id="msgs"></div><div id="bar"><input id="txt" placeholder="মেসেজ লেখো..."><button onclick="send()">পাঠাও</button></div></div><script>let myName='';function doLogin(){myName=document.getElementById('name').value.trim();let e=document.getElementById('email').value.trim();let p=document.getElementById('pass').value.trim();if(!myName||!e||!p){alert('সব পূরণ করো');return}document.getElementById('login').style.display='none';document.getElementById('chat').style.display='flex'}function send(){let t=document.getElementById('txt');if(!t.value.trim())return;let d=document.createElement('div');d.className='m';d.textContent=myName+': '+t.value;document.getElementById('msgs').appendChild(d);t.value=''}</script></body></html>
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyChatApp</title>
+<style>
+body{font-family:sans-serif;margin:0;background:#ece5dd}
+header{background:#075e54;color:#fff;padding:14px;font-size:20px;display:flex;justify-content:space-between}
+.page{display:none;padding:16px}
+input{width:100%;padding:13px;margin:8px 0;box-sizing:border-box;border:1px solid #ccc;border-radius:8px;font-size:16px}
+button{background:#25d366;border:0;padding:13px 18px;border-radius:8px;font-size:16px;width:100%}
+.chat{background:#fff;padding:16px;margin:8px 0;border-radius:8px;font-size:18px}
+#msgs{height:65vh;overflow:auto;padding:10px}
+.msg{background:#fff;padding:9px 12px;margin:6px;border-radius:8px;max-width:75%;clear:both}
+.me{background:#dcf8c6;float:right}
+.other{float:left}
+.send{display:flex;gap:6px;padding:8px}
+.send button{width:90px}
+#plus{width:58px;height:58px;border-radius:50%;font-size:30px;position:fixed;right:20px;bottom:25px}
+</style>
+</head>
+<body>
+<header><span id="title">MyChatApp</span><span id="back" onclick="showList()"></span></header>
+
+<div id="login" class="page">
+<h3>লগিন করো</h3>
+<input id="name" placeholder="তোমার নাম">
+<input id="num" placeholder="তোমার মোবাইল নম্বর" inputmode="numeric">
+<button onclick="login()">লগিন</button>
+</div>
+
+<div id="list" class="page">
+<h3>কারে মেসেজ দিবায়?</h3>
+<div id="contacts"></div>
+<button id="plus" onclick="addPerson()">+</button>
+</div>
+
+<div id="chat" class="page" style="padding:0">
+<div id="msgs"></div>
+<div class="send">
+<input id="text" placeholder="মেসেজ লেখো">
+<button onclick="sendMsg()">পাঠাও</button>
+</div>
+</div>
+
+<script>
+const DB="https://mychatapp-294b1-default-rtdb.firebaseio.com";
+let me=JSON.parse(localStorage.getItem("me")||"null");
+let peer=null,timer=null;
+
+function clean(n){return n.replace(/\D/g,"").replace(/^880/,"0")}
+function show(id){
+ document.querySelectorAll(".page").forEach(p=>p.style.display="none");
+ document.getElementById(id).style.display="block";
+ document.getElementById("back").textContent=(id=="chat"?"← ফিরো":"");
+}
+async function login(){
+ let name=document.getElementById("name").value.trim();
+ let num=clean(document.getElementById("num").value);
+ if(!name||num.length<11){alert("নাম আর ঠিক নম্বর দাও");return}
+ me={name:name,num:num};
+ await fetch(DB+"/users/"+num+".json",{method:"PUT",body:JSON.stringify(me)});
+ localStorage.setItem("me",JSON.stringify(me));
+ showList();
+}
+function contacts(){return JSON.parse(localStorage.getItem("contacts_"+me.num)||"[]")}
+function showList(){
+ clearInterval(timer);peer=null;
+ document.getElementById("title").textContent="MyChatApp";
+ show("list");
+ let box=document.getElementById("contacts");box.innerHTML="";
+ let list=contacts();
+ if(!list.length)box.innerHTML="<p>নিচের + বাটনে মারিয়া যারে মেসেজ দিবায় তার নম্বর দাও</p>";
+ list.forEach(c=>{
+  let d=document.createElement("div");d.className="chat";
+  d.textContent=c.name+" ("+c.num+")";
+  d.onclick=()=>openChat(c);box.appendChild(d);
+ });
+}
+async function addPerson(){
+ let num=clean(prompt("যারে মেসেজ দিবায় তার মোবাইল নম্বর লেখো")||"");
+ if(!num)return;
+ if(num==me.num){alert("এইটা তোমার নিজের নম্বর");return}
+ let r=await fetch(DB+"/users/"+num+".json");
+ let user=await r.json();
+ if(!user){alert("এই নম্বরে কেউ এখনো লগিন করে নাই");return}
+ let list=contacts().filter(c=>c.num!=num);
+ list.push(user);
+ localStorage.setItem("contacts_"+me.num,JSON.stringify(list));
+ openChat(user);
+}
+function chatId(){return [me.num,peer.num].sort().join("_")}
+function openChat(c){
+ peer=c;
+ document.getElementById("title").textContent=c.name;
+ show("chat");loadMsgs();
+ clearInterval(timer);timer=setInterval(loadMsgs,2000);
+}
+async function loadMsgs(){
+ if(!peer)return;
+ let r=await fetch(DB+"/chats/"+chatId()+".json");
+ let data=await r.json()||{};
+ let box=document.getElementById("msgs");box.innerHTML="";
+ Object.values(data).sort((a,b)=>a.time-b.time).forEach(m=>{
+  let d=document.createElement("div");
+  d.className="msg "+(m.from==me.num?"me":"other");
+  d.textContent=m.text;box.appendChild(d);
+ });
+ box.scrollTop=box.scrollHeight;
+}
+async function sendMsg(){
+ let input=document.getElementById("text");
+ let text=input.value.trim();if(!text)return;
+ input.value="";
+ await fetch(DB+"/chats/"+chatId()+".json",{
+  method:"POST",
+  body:JSON.stringify({from:me.num,text:text,time:Date.now()})
+ });
+ loadMsgs();
+}
+if(me)showList();else show("login");
+</script>
+</body>
+</html>
