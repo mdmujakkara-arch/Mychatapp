@@ -21,7 +21,7 @@ button{background:#25d366;border:0;padding:13px 18px;border-radius:8px;font-size
 </style>
 </head>
 <body>
-<header><span id="title">MyChatApp</span><span id="back" onclick="showList()"></span></header>
+<header><span id="title">MyChatApp</span><span id="back" onclick="showList()"></span><span id="out" onclick="logout()">লগআউট</span></header>
 
 <div id="login" class="page">
 <h3>লগিন করো</h3>
@@ -54,6 +54,12 @@ function show(id){
  document.querySelectorAll(".page").forEach(p=>p.style.display="none");
  document.getElementById(id).style.display="block";
  document.getElementById("back").textContent=(id=="chat"?"← ফিরো":"");
+ document.getElementById("out").style.display=(id=="login"?"none":"block");
+}
+function logout(){
+ if(!confirm("লগআউট করতায় নি?"))return;
+ localStorage.removeItem("me");
+ location.reload();
 }
 async function login(){
  let name=document.getElementById("name").value.trim();
