@@ -2,11 +2,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MyChatApp</title><style>
 body{font-family:sans-serif;margin:0;background:#ece5dd}
-header{background:#075e54;color:#fff;padding:14px;font-size:20px;display:flex;justify-content:space-between}
+header{background:#075e54;color:#fff;padding:12px;font-size:20px;display:flex;justify-content:space-between;align-items:center}
 .page{display:none;padding:16px}
 input{width:100%;padding:13px;margin:8px 0;box-sizing:border-box;border:1px solid #ccc;border-radius:8px;font-size:16px}
 button{background:#25d366;border:0;padding:13px;border-radius:8px;font-size:16px;width:100%}
-.chat{background:#fff;padding:16px;margin:8px 0;border-radius:8px;font-size:18px}
+.chat{background:#fff;padding:12px;margin:8px 0;border-radius:8px;font-size:18px;display:flex;align-items:center;gap:12px}
+.avatar{width:52px;height:52px;border-radius:50%;object-fit:cover;background:#ccc;font-size:30px;text-align:center;line-height:52px}
+#hphoto{width:38px;height:38px;border-radius:50%;object-fit:cover;display:none}
 #msgs{height:55vh;overflow:auto;padding:10px}
 .msg{background:#fff;padding:9px 12px;margin:6px;border-radius:8px;max-width:75%;clear:both}
 .msg img{max-width:100%;border-radius:8px}
@@ -18,15 +20,20 @@ button{background:#25d366;border:0;padding:13px;border-radius:8px;font-size:16px
 #local{width:110px;height:150px;position:fixed;right:15px;bottom:110px;object-fit:cover}
 #endBtn,#rejectBtn{background:#e53935;color:#fff;margin-top:8px}
 #incoming{background:#fff;padding:16px;margin:10px;border-radius:10px;display:none;text-align:center}
+#preview{width:110px;height:110px;border-radius:50%;object-fit:cover;display:none;margin:8px auto}
 </style></head><body>
-<header><span id="title">MyChatApp</span><span id="back" onclick="showList()"></span><span id="out" onclick="logout()">লগআউট</span></header>
+<header><img id="hphoto"><span id="title">MyChatApp</span><span id="back" onclick="showList()"></span><span id="out" onclick="logout()">লগআউট</span></header>
 <div id="incoming"><h3 id="inText"></h3>
 <button onclick="acceptCall()">✅ কল ধরো</button>
 <button id="rejectBtn" onclick="rejectCall()">❌ কাটো</button></div>
-<div id="login" class="page"><h3>লগিন করো</h3>
+<div id="login" class="page"><h3>নিজের অ্যাকাউন্টে লগিন করো</h3>
+<img id="preview">
+<button onclick="pfile.click()">📷 প্রোফাইল ফটো বাছো</button>
+<input type="file" id="pfile" accept="image/*" style="display:none" onchange="pickPhoto(this)">
 <input id="name" placeholder="তোমার নাম">
 <input id="num" placeholder="তোমার মোবাইল নম্বর" inputmode="numeric">
-<button onclick="login()">লগিন</button></div>
+<input id="pin" placeholder="নিজের PIN নম্বর (মনে রাখিও)" inputmode="numeric">
+<button onclick="login()">লগিন / অ্যাকাউন্ট বানাও</button></div>
 <div id="list" class="page"><h3>কারে মেসেজ দিবায়?</h3>
 <div id="contacts"></div><button id="plus" onclick="addPerson()">+</button></div>
 <div id="chat" class="page" style="padding:0">
@@ -43,31 +50,47 @@ button{background:#25d366;border:0;padding:13px;border-radius:8px;font-size:16px
 <button id="endBtn" onclick="endCall()">📴 কল কাটো</button></div>
 <script>
 const DB="https://mychatapp-294b1-default-rtdb.firebaseio.com";
-let me=JSON.parse(localStorage.getItem("me")||"null"),peer,timer,pc,stream,callPeer,pending,handled=0,seen={},poll;
+let me=JSON.parse(localStorage.getItem("me")||"null"),peer,timer,pc,stream,callPeer,pending,handled=0,seen={},poll,myPhoto="";
 const $=i=>document.getElementById(i);
 const clean=n=>n.replace(/\D/g,"").replace(/^880/,"0");
 async function req(p,m,b){let r=await fetch(DB+p+".json",{method:m||"GET",body:b?JSON.stringify(b):null});return r.json()}
+function shrink(file,size,cb){let img=new Image();img.onload=()=>{
+let s=Math.min(1,size/img.width),c=document.createElement("canvas");
+c.width=img.width*s;c.height=img.height*s;
+c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+cb(c.toDataURL("image/jpeg",[STRIPPED]
+img.src=URL.createObjectURL(file)}
+function pickPhoto(inp){if(inp.files[0])shrink(inp.files[0],250,d=>{
+myPhoto=d;$("preview").src=d;$("preview").style.display="block"})}
 function show(id){document.querySelectorAll(".page").forEach(p=>p.style.display="none");$(id).style.display="block";
-$("back").textContent=id=="chat"?"← ফিরো":"";$("out").style.display=id=="login"?"none":"block"}
+$("back").textContent=id=="chat"?"← ফিরো":"";$("out").style.display=id=="login"?"none":"block";
+if(id!="chat")$("hphoto").style.display="none"}
 function logout(){if(confirm("লগআউট করতায় নি?")){localStorage.removeItem("me");location.reload()}}
-async function login(){let n=$("name").value.trim(),num=clean($("num").value);
-if(!n||num.length<11)return alert("নাম আর ঠিক নম্বর দাও");
-me={name:n,num:num};await req("/users/"+num,"PUT",me);
+async function login(){let n=$("name").value.trim(),num=clean($("num").value),pin=$("pin").value.trim();
+if(!n||num.length<11||pin.length<4)return alert("নাম, ঠিক নম্বর আর কমপক্ষে ৪ সংখ্যার PIN দাও");
+let old=await req("/users/"+num);
+if(old&&old.pin&&old.pin!=pin)return alert("PIN ভুল, এই নম্বরে আগেই অ্যাকাউন্ট আছে");
+me={name:n,num:num,pin:pin,photo:myPhoto||(old?old.photo||"":"")};
+await req("/users/"+num,"PUT",me);
 localStorage.setItem("me",JSON.stringify(me));showList();setInterval(checkIn,2000)}
 const contacts=()=>JSON.parse(localStorage.getItem("contacts_"+me.num)||"[]");
-function showList(){clearInterval(timer);peer=null;$("title").textContent="MyChatApp";show("list");
+async function showList(){clearInterval(timer);peer=null;$("title").textContent="MyChatApp";show("list");
 let box=$("contacts");box.innerHTML="";let l=contacts();
 if(!l.length)box.innerHTML="<p>+ বাটনে মারিয়া নম্বর দাও</p>";
-l.forEach(c=>{let d=document.createElement("div");d.className="chat";
-d.textContent=c.name+" ("+c.num+")";d.onclick=()=>openChat(c);box.appendChild(d)})}
+for(let c of l){let u=await req("/users/"+c.num);if(u)c=u;
+let d=document.createElement("div");d.className="chat";
+d.innerHTML=c.photo?'<img class="avatar" src="'+c.photo+'">':'<div class="avatar">👤</div>';
+let s=document.createElement("span");s.textContent=c.name+" ("+c.num+")";d.appendChild(s);
+d.onclick=()=>openChat(c);box.appendChild(d)}}
 async function addPerson(){let num=clean(prompt("যারে মেসেজ দিবায় তার নম্বর লেখো")||"");
 if(!num||num==me.num)return alert("ঠিক নম্বর দাও");
-let u=await req("/users/"+num);if(!u)return alert("এই নম্বরে কেউ লগিন করে নাই");
+let u=await req("/users/"+num);if(!u)return alert("এই নম্বরে কেউ অ্যাকাউন্ট বানাইছে না");
 let l=contacts().filter(c=>c.num!=num);l.push(u);
 localStorage.setItem("contacts_"+me.num,JSON.stringify(l));openChat(u)}
 const chatId=()=>[me.num,peer.num].sort().join("_");
-function openChat(c){peer=c;$("title").textContent=c.name;show("chat");loadMsgs();
-clearInterval(timer);timer=setInterval(loadMsgs,2000)}
+function openChat(c){peer=c;$("title").textContent=c.name;show("chat");
+if(c.photo){$("hphoto").src=c.photo;$("hphoto").style.display="block"}
+loadMsgs();clearInterval(timer);timer=setInterval(loadMsgs,2000)}
 async function loadMsgs(){if(!peer)return;let data=await req("/chats/"+chatId())||{};
 let box=$("msgs");box.innerHTML="";
 Object.values(data).sort((a,b)=>a.time-b.time).forEach(m=>{
@@ -76,12 +99,7 @@ if(m.type=="image"){let i=document.createElement("img");i.src=m.data;d.appendChi
 else d.textContent=m.text;box.appendChild(d)});box.scrollTop=box.scrollHeight}
 async function post(m){m.from=me.num;m.time=Date.now();await req("/chats/"+chatId(),"POST",m);loadMsgs()}
 function sendMsg(){let t=$("text").value.trim();if(!t)return;$("text").value="";post({type:"text",text:t})}
-function sendPhoto(inp){let f=inp.files[0];if(!f)return;let img=new Image();
-img.onload=()=>{let s=Math.min(1,800/img.width),c=document.createElement("canvas");
-c.width=img.width*s;c.height=img.height*s;
-c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-post({type:"image",data:c.toDataURL("image/jpeg",.7)})};
-img.src=URL.createObjectURL(f);inp.value=""}
+function sendPhoto(inp){if(inp.files[0])shrink(inp.files[0],800,d=>post({type:"image",data:d}));inp.value=""}
 async function makePC(type){pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
 stream=await navigator.mediaDevices.getUserMedia({audio:true,video:type=="video"});
 stream.getTracks().forEach(t=>pc.addTrack(t,stream));$("local").srcObject=stream;
