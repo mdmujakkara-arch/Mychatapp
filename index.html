@@ -146,7 +146,7 @@ mr.ondataavailable=e=>chunks.push(e.data);
 mr.onstop=()=>{s.getTracks().forEach(t=>t.stop());
 $("mic").textContent="🎤";$("mic").style.background="#25d366";
 let r=new FileReader();
-r.onload=()=>post({type:"audio",data:[STRIPPED]
+r.onload=()=>post({type:"audio",data:r["result"]});
 r.readAsDataURL(new Blob(chunks,{type:mr.mimeType}))};
 mr.start();$("mic").textContent="⏹️";$("mic").style.background="#e53935";
 alert("রেকর্ড চলতেছে, শেষ অইলে আবার ⏹️ বাটনে মারো")}
