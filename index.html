@@ -9,13 +9,18 @@ button{background:#25d366;border:0;padding:13px;border-radius:8px;font-size:16px
 .av{width:52px;height:52px;border-radius:50%;object-fit:cover;background:#ccc;text-align:center;line-height:52px;font-size:28px}
 .dot{width:14px;height:14px;border-radius:50%;background:#bbb}.on{background:#25d366}
 #hp{width:38px;height:38px;border-radius:50%;display:none}
-#msgs{height:52vh;overflow:auto;padding:10px}
+#msgs{height:48vh;overflow:auto;padding:10px}
 .msg{background:#fff;padding:9px;margin:6px;border-radius:8px;max-width:75%;clear:both}
 .msg img{max-width:100%}.msg audio{width:210px}
 .me{background:#dcf8c6;float:right}.other{float:left}
 .tick{font-size:13px;color:#888;text-align:right}.blue{color:#2196f3}
+.quote{background:#0002;padding:6px;border-left:4px solid #075e54;border-radius:5px;font-size:14px;margin-bottom:5px}
+.acts{text-align:right}.acts span{cursor:pointer;margin-left:10px}
 #typ{padding:4px 14px;color:#075e54;font-style:italic;height:22px}
-.send,.cb{display:flex;gap:6px;padding:8px}.send button{width:80px}
+#replyBar{display:none;background:#fff;padding:9px;margin:0 8px;border-left:5px solid #25d366;border-radius:6px}
+#emojis{display:none;background:#fff;padding:10px;font-size:28px;text-align:center}
+#emojis span{cursor:pointer;margin:4px}
+.send,.cb{display:flex;gap:6px;padding:8px}.send button{width:75px}
 #plus{width:58px;height:58px;border-radius:50%;font-size:30px;position:fixed;right:20px;bottom:25px}
 #remote{width:100%;height:60vh;background:#000}
 #local{width:110px;height:150px;position:fixed;right:15px;bottom:110px}
@@ -37,25 +42,34 @@ button{background:#25d366;border:0;padding:13px;border-radius:8px;font-size:16px
 <div id="chat" class="page" style="padding:0">
 <div class="cb"><button onclick="startCall('audio')">📞 অডিও কল</button>
 <button onclick="startCall('video')">🎥 ভিডিও কল</button></div>
-<div id="msgs"></div><div id="typ"></div><div class="send">
-<button style="width:50px" onclick="file.click()">📷</button>
+<div id="msgs"></div><div id="typ"></div>
+<div id="replyBar"><span id="replyTxt"></span>
+<span style="float:right" onclick="cancelReply()">❌</span></div>
+<div id="emojis"></div><div class="send">
+<button style="width:46px" onclick="toggleEmoji()">😀</button>
+<button style="width:46px" onclick="file.click()">📷</button>
 <input type="file" id="file" accept="image/*" style="display:none" onchange="sendPhoto(this)">
 <input id="text" placeholder="মেসেজ লেখো" oninput="typing()">
-<button id="mic" style="width:50px" onclick="toggleRec()">🎤</button>
+<button id="mic" style="width:46px" onclick="toggleRec()">🎤</button>
 <button onclick="sendMsg()">পাঠাও</button></div></div>
 <div id="call" class="page"><h3 id="callT">কল চলতেছে...</h3>
 <video id="remote" autoplay playsinline></video><video id="local" autoplay playsinline muted></video>
 <button class="red" onclick="endCall()">📴 কল কাটো</button></div>
 <script>
 const DB="https://mychatapp-294b1-default-rtdb.firebaseio.com";
-let me=JSON.parse(localStorage.getItem("me")||"null"),peer,timer,pc,cp,pend,handled=0,seen={},myPhoto="",lastTyp=0,mr,chunks=[];
+let me=JSON.parse(localStorage.getItem("me")||"null"),peer,timer,pc,cp,pend,handled=0,seen={},myPhoto="",lastTyp=0,mr,chunks=[],replyTo="";
 const $=i=>document.getElementById(i),clean=n=>n.replace(/\D/g,"").replace(/^880/,"0");
 async function req(p,m,b){let r=await fetch(DB+p+".json",{method:m||"GET",body:b?JSON.stringify(b):null});return r.json()}
 function heartbeat(){if(me)req("/presence/"+me.num,"PUT",Date.now())}
 function shrink(f,s,cb){let i=new Image();i.onload=()=>{let k=Math.min(1,s/i.width),c=document.createElement("canvas");
 c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);
 cb(c.toDataURL("image/jpeg"))};i.src=URL.createObjectURL(f)}
-function pick(x){if(x.files[0])shrink(x.files[0],250,d=>{myPhoto=d;$("pv").src=d;$("pv").style.display="block"})}function show(id){document.querySelectorAll(".page").forEach(p=>p.style.display="none");$(id).style.display="block";
+function pick(x){if(x.files[0])shrink(x.files[0],250,d=>{myPhoto=d;$("pv").src=d;$("pv").style.display="block"})}
+"😀😂❤️👍🙏😢😡😍🔥🎉👏🤲😴🤣🥰😎".split(/(?=[\u{1F300}-\u{1FAFF}])/u).forEach(e=>{
+let s=document.createElement("span");s.textContent=e;
+s.onclick=()=>{$("text").value+=e;$("text").focus()};$("emojis").appendChild(s)});
+function toggleEmoji(){let e=$("emojis");e.style.display=e.style.display=="block"?"none":"block"}
+function cancelReply(){replyTo="";$("replyBar").style.display="none"}function show(id){document.querySelectorAll(".page").forEach(p=>p.style.display="none");$(id).style.display="block";
 $("back").textContent=id=="chat"?"← ফিরো":"";$("out").style.display=id=="login"?"none":"block";
 if(id!="chat")$("hp").style.display="none"}
 function logout(){if(confirm("লগআউট করতায় নি?")){localStorage.removeItem("me");location.reload()}}
@@ -91,65 +105,17 @@ if(c.photo){$("hp").src=c.photo;$("hp").style.display="block"}
 loadMsgs();clearInterval(timer);timer=setInterval(loadMsgs,2000)}
 function typing(){if(!peer||Date.now()-lastTyp<2000)return;lastTyp=Date.now();
 req("/typing/"+cid()+"/"+me.num,"PUT",Date.now())}
+async function delMsg(k){if(confirm("মেসেজটা ডিলিট করতায় নি?")){
+await req("/chats/"+cid()+"/"+k,"DELETE");loadMsgs()}}
+function doReply(t){replyTo=t;$("replyTxt").textContent="↩️ "+t;
+$("replyBar").style.display="block";$("text").focus()}
 async function loadMsgs(){if(!peer)return;let data=await req("/chats/"+cid())||{},box=$("msgs");
 box.innerHTML="";
 Object.entries(data).sort((a,b)=>a[1].time-b[1].time).forEach(([k,m])=>{
 if(m.from!=me.num&&!m.seen)req("/chats/"+cid()+"/"+k,"PATCH",{seen:true});
 let d=document.createElement("div");d.className="msg "+(m.from==me.num?"me":"other");
+if(m.reply){let q=document.createElement("div");q.className="quote";
+q.textContent=m.reply;d.appendChild(q)}
+let label=m.type=="image"?"📷 ফটো":m.type=="audio"?"🎤 ভয়েস":m.text;
 if(m.type=="image"){let i=document.createElement("img");i.src=m.data;d.appendChild(i)}
-else if(m.type=="audio"){let a=document.createElement("audio");
-a.controls=true;a.src=m.data;d.appendChild(a)}
-else{let s=document.createElement("span");s.textContent=m.text;d.appendChild(s)}
-if(m.from==me.num){let t=document.createElement("div");
-t.className="tick"+(m.seen?" blue":"");t.textContent=m.seen?"✓✓ সিন":"✓ পাঠাইছি";d.appendChild(t)}
-box.appendChild(d)});box.scrollTop=box.scrollHeight;
-let ty=await req("/typing/"+cid()+"/"+peer.num);
-$("typ").textContent=ty&&Date.now()-ty<4000?peer.name+" টাইপিং...":""}
-async function post(m){m.from=me.num;m.time=Date.now();m.seen=false;
-await req("/chats/"+cid(),"POST",m);loadMsgs()}
-function sendMsg(){let t=$("text").value.trim();if(!t)return;$("text").value="";post({type:"text",text:t})}
-function sendPhoto(x){if(x.files[0])shrink(x.files[0],800,d=>post({type:"image",data:d}))}
-async function toggleRec(){
-if(mr&&mr.state=="recording"){mr.stop();return}
-try{let s=await navigator.mediaDevices.getUserMedia({audio:true});
-chunks=[];mr=new MediaRecorder(s);
-mr.ondataavailable=e=>chunks.push(e.data);
-mr.onstop=()=>{s.getTracks().forEach(t=>t.stop());
-$("mic").textContent="🎤";$("mic").style.background="#25d366";
-let r=new FileReader();
-r.onload=()=>post({type:"audio",data:r.result});
-r.readAsDataURL(new Blob(chunks,{type:mr.mimeType}))};
-mr.start();$("mic").textContent="⏹️";$("mic").style.background="#e53935";
-alert("রেকর্ড চলতেছে, শেষ অইলে আবার ⏹️ বাটনে মারো, নিজে নিজে পাঠাইয়া দিবো")}
-catch(e){alert("মাইকের Allow মারো")}}
-async function makePC(t){pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
-let s=await navigator.mediaDevices.getUserMedia({audio:true,video:t=="video"});
-s.getTracks().forEach(x=>pc.addTrack(x,s));$("local").srcObject=s;
-pc.ontrack=e=>$("remote").srcObject=e.streams[0];
-pc.onicecandidate=e=>{if(e.candidate)req("/signals/"+cp+"/cand/"+me.num,"POST",e.candidate)}}
-async function pollCand(){let d=await req("/signals/"+me.num+"/cand/"+cp)||{};
-for(let k in d)if(!seen[k]){seen[k]=1;try{await pc.addIceCandidate(d[k])}catch(e){}}}
-async function startCall(t){cp=peer.num;seen={};
-await req("/signals/"+cp,"DELETE");await req("/signals/"+me.num,"DELETE");
-show("call");$("callT").textContent=peer.name+"-রে কল যার...";
-try{await makePC(t)}catch(e){alert("Allow মারো");return location.reload()}
-let o=await pc.createOffer();await pc.setLocalDescription(o);
-await req("/signals/"+cp+"/offer","PUT",{from:me.num,fromName:me.name,type:t,sdp:o.sdp,time:Date.now()});
-setInterval(async()=>{let a=await req("/signals/"+me.num+"/answer");
-if(a&&!pc.currentRemoteDescription)await pc.setRemoteDescription({type:"answer",sdp:a.sdp});
-pollCand()},1500)}
-async function checkIn(){if(!me||pc||pend)return;let o=await req("/signals/"+me.num+"/offer");
-if(o&&o.time>handled){pend=o;$("inT").textContent=o.fromName+" কল দিরা";
-$("incoming").style.display="block"}}
-async function acceptCall(){let o=pend;pend=null;handled=o.time;
-$("incoming").style.display="none";cp=o.from;seen={};show("call");
-try{await makePC(o.type)}catch(e){alert("Allow মারো");return location.reload()}
-await pc.setRemoteDescription({type:"offer",sdp:o.sdp});
-let a=await pc.createAnswer();await pc.setLocalDescription(a);
-await req("/signals/"+cp+"/answer","PUT",{sdp:a.sdp});setInterval(pollCand,1500)}
-async function rejectCall(){handled=pend.time;pend=null;$("incoming").style.display="none";
-await req("/signals/"+me.num+"/offer","DELETE")}
-async function endCall(){await req("/signals/"+cp,"DELETE");
-await req("/signals/"+me.num,"DELETE");location.reload()}
-if(me){start();showList()}else show("login");
-</script></body></html>
+else if(m.type=="audio
