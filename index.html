@@ -118,4 +118,67 @@ if(m.reply){let q=document.createElement("div");q.className="quote";
 q.textContent=m.reply;d.appendChild(q)}
 let label=m.type=="image"?"📷 ফটো":m.type=="audio"?"🎤 ভয়েস":m.text;
 if(m.type=="image"){let i=document.createElement("img");i.src=m.data;d.appendChild(i)}
-else if(m.type=="audio
+else if(m.type=="audio"){let a=document.createElement("audio");
+a.controls=true;a.src=m.data;d.appendChild(a)}
+else{let s=document.createElement("span");s.textContent=m.text;d.appendChild(s)}
+let acts=document.createElement("div");acts.className="acts";
+let r=document.createElement("span");r.textContent="↩️";
+r.onclick=()=>doReply(label);acts.appendChild(r);
+if(m.from==me.num){let x=document.createElement("span");x.textContent="🗑️";
+x.onclick=()=>delMsg(k);acts.appendChild(x)}
+d.appendChild(acts);
+if(m.from==me.num){let t=document.createElement("div");
+t.className="tick"+(m.seen?" blue":"");t.textContent=m.seen?"✓✓ সিন":"✓ পাঠাইছি";d.appendChild(t)}
+box.appendChild(d)});box.scrollTop=box.scrollHeight;
+let ty=await req("/typing/"+cid()+"/"+peer.num);
+$("typ").textContent=ty&&Date.now()-ty<4000?peer.name+" টাইপিং...":""}
+async function post(m){m.from=me.num;m.time=Date.now();m.seen=false;
+if(replyTo)m.reply=replyTo;cancelReply();
+await req("/chats/"+cid(),"POST",m);loadMsgs()}
+function sendMsg(){let t=$("text").value.trim();if(!t)return;$("text").value="";
+$("emojis").style.display="none";post({type:"text",text:t})}
+function sendPhoto(x){if(x.files[0])shrink(x.files[0],800,d=>post({type:"image",data:d}))}
+async function toggleRec(){
+if(mr&&mr.state=="recording"){mr.stop();return}
+try{let s=await navigator.mediaDevices.getUserMedia({audio:true});
+chunks=[];mr=new MediaRecorder(s);
+mr.ondataavailable=e=>chunks.push(e.data);
+mr.onstop=()=>{s.getTracks().forEach(t=>t.stop());
+$("mic").textContent="🎤";$("mic").style.background="#25d366";
+let r=new FileReader();
+r.onload=()=>post({type:"audio",data:[STRIPPED]
+r.readAsDataURL(new Blob(chunks,{type:mr.mimeType}))};
+mr.start();$("mic").textContent="⏹️";$("mic").style.background="#e53935";
+alert("রেকর্ড চলতেছে, শেষ অইলে আবার ⏹️ বাটনে মারো")}
+catch(e){alert("মাইকের Allow মারো")}}
+async function makePC(t){pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+let s=await navigator.mediaDevices.getUserMedia({audio:true,video:t=="video"});
+s.getTracks().forEach(x=>pc.addTrack(x,s));$("local").srcObject=s;
+pc.ontrack=e=>$("remote").srcObject=e.streams[0];
+pc.onicecandidate=e=>{if(e.candidate)req("/signals/"+cp+"/cand/"+me.num,"POST",e.candidate)}}
+async function pollCand(){let d=await req("/signals/"+me.num+"/cand/"+cp)||{};
+for(let k in d)if(!seen[k]){seen[k]=1;try{await pc.addIceCandidate(d[k])}catch(e){}}}
+async function startCall(t){cp=peer.num;seen={};
+await req("/signals/"+cp,"DELETE");await req("/signals/"+me.num,"DELETE");
+show("call");$("callT").textContent=peer.name+"-রে কল যার...";
+try{await makePC(t)}catch(e){alert("Allow মারো");return location.reload()}
+let o=await pc.createOffer();await pc.setLocalDescription(o);
+await req("/signals/"+cp+"/offer","PUT",{from:me.num,fromName:me.name,type:t,sdp:o.sdp,time:Date.now()});
+setInterval(async()=>{let a=await req("/signals/"+me.num+"/answer");
+if(a&&!pc.currentRemoteDescription)await pc.setRemoteDescription({type:"answer",sdp:a.sdp});
+pollCand()},1500)}
+async function checkIn(){if(!me||pc||pend)return;let o=await req("/signals/"+me.num+"/offer");
+if(o&&o.time>handled){pend=o;$("inT").textContent=o.fromName+" কল দিরা";
+$("incoming").style.display="block"}}
+async function acceptCall(){let o=pend;pend=null;handled=o.time;
+$("incoming").style.display="none";cp=o.from;seen={};show("call");
+try{await makePC(o.type)}catch(e){alert("Allow মারো");return location.reload()}
+await pc.setRemoteDescription({type:"offer",sdp:o.sdp});
+let a=await pc.createAnswer();await pc.setLocalDescription(a);
+await req("/signals/"+cp+"/answer","PUT",{sdp:a.sdp});setInterval(pollCand,1500)}
+async function rejectCall(){handled=pend.time;pend=null;$("incoming").style.display="none";
+await req("/signals/"+me.num+"/offer","DELETE")}
+async function endCall(){await req("/signals/"+cp,"DELETE");
+await req("/signals/"+me.num,"DELETE");location.reload()}
+if(me){start();showList()}else show("login");
+</script></body></html>
