@@ -3,7 +3,8 @@
 <title>MyChatApp</title><style>
 body{font-family:sans-serif;margin:0;background:#ece5dd}
 header{background:#075e54;color:#fff;padding:12px;font-size:20px;display:flex;justify-content:space-between}
-.page{display:none;padding:16px}input{width:100%;padding:13px;margin:8px 0;box-sizing:border-box;border-radius:8px;font-size:16px}
+.page{display:none;padding:16px}
+input{width:100%;padding:13px;margin:8px 0;box-sizing:border-box;border-radius:8px;font-size:16px}
 button{background:#25d366;border:0;padding:13px;border-radius:8px;font-size:16px;width:100%}
 .chat{background:#fff;padding:12px;margin:8px 0;border-radius:8px;display:flex;gap:12px;align-items:center;font-size:18px}
 .av{width:52px;height:52px;border-radius:50%;object-fit:cover;background:#ccc;text-align:center;line-height:52px;font-size:28px}
@@ -11,8 +12,7 @@ button{background:#25d366;border:0;padding:13px;border-radius:8px;font-size:16px
 #hp{width:38px;height:38px;border-radius:50%;display:none}
 #msgs{height:48vh;overflow:auto;padding:10px}
 .msg{background:#fff;padding:9px;margin:6px;border-radius:8px;max-width:75%;clear:both}
-.msg img{max-width:100%}.msg audio{width:210px}
-.me{background:#dcf8c6;float:right}.other{float:left}
+.msg img{max-width:100%}.msg audio{width:210px}.me{background:#dcf8c6;float:right}.other{float:left}
 .tick{font-size:13px;color:#888;text-align:right}.blue{color:#2196f3}
 .quote{background:#0002;padding:6px;border-left:4px solid #075e54;border-radius:5px;font-size:14px;margin-bottom:5px}
 .acts{text-align:right}.acts span{cursor:pointer;margin-left:6px;padding:8px;font-size:20px}
@@ -34,7 +34,8 @@ button{background:#25d366;border:0;padding:13px;border-radius:8px;font-size:16px
 <div id="login" class="page"><h3>নিজের অ্যাকাউন্টে লগিন করো</h3><img id="pv">
 <button onclick="pf.click()">📷 প্রোফাইল ফটো বাছো</button>
 <input type="file" id="pf" accept="image/*" style="display:none" onchange="pick(this)">
-<input id="name" placeholder="তোমার নাম"><input id="num" placeholder="মোবাইল নম্বর" inputmode="numeric">
+<input id="name" placeholder="তোমার নাম">
+<input id="num" placeholder="মোবাইল নম্বর" inputmode="numeric">
 <input id="pin" placeholder="নিজের PIN (মনে রাখিও)" inputmode="numeric">
 <button onclick="login()">লগিন / অ্যাকাউন্ট বানাও</button></div>
 <div id="list" class="page"><h3>কারে মেসেজ দিবায়?</h3><div id="contacts"></div>
@@ -53,7 +54,8 @@ button{background:#25d366;border:0;padding:13px;border-radius:8px;font-size:16px
 <button id="mic" style="width:46px" onclick="toggleRec()">🎤</button>
 <button onclick="sendMsg()">পাঠাও</button></div></div>
 <div id="call" class="page"><h3 id="callT">কল চলতেছে...</h3>
-<video id="remote" autoplay playsinline></video><video id="local" autoplay playsinline muted></video>
+<video id="remote" autoplay playsinline></video>
+<video id="local" autoplay playsinline muted></video>
 <button class="red" onclick="endCall()">📴 কল কাটো</button></div>
 <script>
 const DB="https://mychatapp-294b1-default-rtdb.firebaseio.com";
@@ -68,118 +70,86 @@ function pick(x){if(x.files[0])shrink(x.files[0],250,d=>{myPhoto=d;$("pv").src=d
 [[0x1F600,0x1F64F],[0x1F300,0x1F5FF],[0x1F680,0x1F6FF],[0x2600,0x27BF],
 [0x1F900,0x1F9FF],[0x1FA70,0x1FAFF]].forEach(r=>{
 for(let c=r[0];c<=r[1];c++){let e=String.fromCodePoint(c),s=document.createElement("span");
-s.textContent=e;s.onclick=()=>{$("text").value+=e;$("text").focus()};
-$("emojis").appendChild(s)}});
-function toggleEmoji(){let e=$("emojis");e.style.display=e.style.display=="block"?"none":"block"}
-function cancelReply(){replyTo="";$("replyBar").style.display="none"}function show(id){document.querySelectorAll(".page").forEach(p=>p.style.display="none");$(id).style.display="block";
-$("back").textContent=id=="chat"?"← ফিরো":"";$("out").style.display=id=="login"?"none":"block";
-if(id!="chat")$("hp").style.display="none"}
-function logout(){if(confirm("লগআউট করতায় নি?")){localStorage.removeItem("me");location.reload()}}
-async function login(){let n=$("name").value.trim(),num=clean($("num").value),pin=$("pin").value.trim();
-if(!n||num.length<11||pin.length<4)return alert("নাম, ঠিক নম্বর, ৪ সংখ্যার PIN দাও");
-let old=await req("/users/"+num);
-if(old&&old.pin&&old.pin!=pin)return alert("PIN ভুল");
-me={name:n,num:num,pin:pin,photo:myPhoto||(old?old.photo||"":"")};
-await req("/users/"+num,"PUT",me);localStorage.setItem("me",JSON.stringify(me));
-start();showList()}
-function start(){heartbeat();setInterval(heartbeat,5000);setInterval(checkIn,2000)}
-const contacts=()=>JSON.parse(localStorage.getItem("contacts_"+me.num)||"[]");
-async function showList(){clearInterval(timer);peer=null;$("title").textContent="MyChatApp";async function showList(){clearInterval(timer);peer=null;$("title").textContent="MyChatApp";show("list");
-let box=$("contacts"),pres=await req("/presence")||{};box.innerHTML="";let l=contacts();
-if(!l.length)box.innerHTML="<p>+ বাটনে মারিয়া নম্বর দাও</p>";
-for(let c of l){let u=await req("/users/"+c.num);if(u)c=u;
-let d=document.createElement("div");d.className="chat";
-d.innerHTML=c.photo?'<img class="av" src="'+c.photo+'">':'<div class="av">👤</div>';
-let s=document.createElement("span");s.style.flex="1";
-let on=pres[c.num]&&Date.now()-pres[c.num]<12000;
-s.textContent=c.name+(on?" (অনলাইন)":"");d.appendChild(s);
-let dot=document.createElement("div");dot.className="dot"+(on?" on":"");d.appendChild(dot);
-d.onclick=()=>openChat(c);box.appendChild(d)}
-timer=setInterval(showList,8000)}
-async function addPerson(){let num=clean(prompt("তার নম্বর লেখো")||"");
-if(!num||num==me.num)return alert("ঠিক নম্বর দাও");
-let u=await req("/users/"+num);if(!u)return alert("এই নম্বরে অ্যাকাউন্ট নাই");
-let l=contacts().filter(c=>c.num!=num);l.push(u);
-localStorage.setItem("contacts_"+me.num,JSON.stringify(l));openChat(u)}
-const cid=()=>[me.num,peer.num].sort().join("_");
-function openChat(c){peer=c;$("title").textContent=c.name;show("chat");
-if(c.photo){$("hp").src=c.photo;$("hp").style.display="block"}
-$("msgs").innerHTML="";loadMsgs();clearInterval(timer);timer=setInterval(loadMsgs,2000)}
-function typing(){if(!peer||Date.now()-lastTyp<2000)return;lastTyp=Date.now();
-req("/typing/"+cid()+"/"+me.num,"PUT",Date.now())}
-async function delMsg(k){await req("/chats/"+cid()+"/"+k,"DELETE");loadMsgs()}
-function doReply(t){replyTo=t;$("replyTxt").textContent="↩️ "+t;
-$("replyBar").style.display="block";$("text").focus()}
-async function loadMsgs(){if(!peer)return;let data=await req("/chats/"+cid())||{},box=$("msgs");
-let atBot=box.scrollHeight-box.scrollTop-box.clientHeight<150;box.innerHTML="";
-Object.entries(data).sort((a,b)=>a[1].time-b[1].time).forEach(([k,m])=>{
-if(m.from!=me.num&&!m.seen)req("/chats/"+cid()+"/"+k,"PATCH",{seen:true});
+s.textContent=e;s.onclick=()=>{$("text").value+=e};$("emojis").appendChild(s)}});
+function toggleEmoji(){$("emojis").style.display=$("emojis").style.display=="block"?"none":"block"}
+async function login(){let n=$("name").value.trim(),u=clean($("num").value),p=$("pin").value.trim();
+if(!n||u.length<11||!p)return alert("নাম, ১১ সংখ্যার নম্বর আর PIN দেও");
+let old=await req("/users/"+u);if(old&&old.pin!=p)return alert("ভুল PIN ভাই!");
+me={name:n,num:u};await req("/users/"+u,"PUT",{name:n,pin:p,photo:myPhoto||(old?old.photo:"")});
+localStorage.setItem("me",JSON.stringify(me));showList();heartbeat()}
+function logout(){if(me)req("/presence/"+me.num,"PUT",0);localStorage.removeItem("me");me=null;show("login")}
+function show(id){document.querySelectorAll(".page").forEach(p=>p.style.display="none");$(id).style.display="block";
+$("back").textContent=id=="chat"?"⬅ ফিরো":"";$("out").style.display=me?"":"none";$("title").textContent=me?me.name:"MyChatApp";
+if(me)req("/users/"+me.num).then(u=>{if(u&&u.photo){$("hp").src=u.photo;$("hp").style.display="block"}})}
+async function showList(){clearInterval(timer);peer=null;show("list");
+let users=await req("/users")||{},pres=await req("/presence")||{},box=$("contacts");box.innerHTML="";
+Object.entries(users).forEach(([num,u])=>{if(num==me.num)return;let d=document.createElement("div");d.className="chat";
+let on=Date.now()-(pres[num]||0)<12000;d.innerHTML=(u.photo?`<img class="av" src="${u.photo}">`:`<div class="av">👤</div>`)+
+`<div style="flex:1"><b></b><br><small>${num}</small></div><div class="dot ${on?"on":""}"></div>`;
+d.querySelector("b").textContent=u.name;d.onclick=()=>openChat(num,u.name);box.appendChild(d)});
+if(!box.children.length)box.innerHTML="এখনো কেউ নাই ভাই, + চাপিয়া নম্বর দিয়া ডাকো।";
+timer=setInterval(()=>{heartbeat();if($("list").style.display=="block")showList()},8000)}
+async function addPerson(){let n=clean(prompt("কারে ডাকবায়, তার মোবাইল নম্বর দেও:")||"");
+if(n.length<11||n==me.num)return alert("নিজেরটা বাদে
+if(n.length<11||n==me.num)return alert("নিজেরটা বাদে ঠিক নম্বর দেও");
+let u=await req("/users/"+n);if(!u)return alert("এই নম্বরে এখনো কেউ ঢুকে নাই ভাই");openChat(n,u.name)}
+function room(){return "/chats/"+[me.num,peer].sort().join("_")}
+function openChat(num,name){peer=num;show("chat");$("title").textContent=name;seen={};$("msgs").innerHTML="";
+clearInterval(timer);load();timer=setInterval(()=>{heartbeat();load()},1500)}
+async function load(){if(!peer)return;let data=await req(room())||{},t=await req("/typing/"+peer+"_"+me.num);
+$("typ").textContent=t&&Date.now()-t<3000?"লিখতেছে...":"";
+Object.entries(data).forEach(([id,m])=>{if(seen[id]){let e=seen[id].querySelector(".tick");
+if(e){e.textContent=m.read?"✓✓":"✓";e.className="tick"+(m.read?" blue":"")}return}
+if(m.to==me.num&&!m.read)req(room()+"/"+id+"/read","PUT",true);
 let d=document.createElement("div");d.className="msg "+(m.from==me.num?"me":"other");
-if(m.reply){let q=document.createElement("div");q.className="quote";
-q.textContent=m.reply;d.appendChild(q)}
-let label=m.type=="image"?"📷 ফটো":m.type=="audio"?"🎤 ভয়েস":m.text;
-if(m.type=="image"){let i=document.createElement("img");i.src=m.data;d.appendChild(i)}
-else if(m.type=="audio"){let a=document.createElement("audio");
-a.controls=true;a.src=m.data;d.appendChild(a)}
+if(m.reply){let q=document.createElement("div");q.className="quote";q.textContent=m.reply;d.appendChild(q)}
+if(m.img){let im=document.createElement("img");im.src=m.img;d.appendChild(im)}
+else if(m.audio){let a=document.createElement("audio");a.controls=true;a.src=m.audio;d.appendChild(a)}
 else{let s=document.createElement("span");s.textContent=m.text;d.appendChild(s)}
-let acts=document.createElement("div");acts.className="acts";
-let r=document.createElement("span");r.textContent="↩️";
-r.onclick=()=>doReply(label);acts.appendChild(r);
-if(m.from==me.num){let x=document.createElement("span");x.textContent="🗑️";
-x.onclick=()=>delMsg(k);acts.appendChild(x)}
-d.appendChild(acts);
-if(m.from==me.num){let t=document.createElement("div");
-t.className="tick"+(m.seen?" blue":"");t.textContent=m.seen?"✓✓ সিন":"✓ পাঠাইছি";d.appendChild(t)}
-box.appendChild(d)});if(atBot)box.scrollTop=box.scrollHeight;
-let ty=await req("/typing/"+cid()+"/"+peer.num);
-$("typ").textContent=ty&&Date.now()-ty<4000?peer.name+" টাইপিং...":""}
-async function post(m){m.from=me.num;m.time=Date.now();m.seen=false;
-if(replyTo)m.reply=replyTo;cancelReply();
-await req("/chats/"+cid(),"POST",m);loadMsgs()}
-function sendMsg(){let t=$("text").value.trim();if(!t)return;$("text").value="";
-$("emojis").style.display="none";post({type:"text",text:t})}
-function sendPhoto(x){if(x.files[0])shrink(x.files[0],800,d=>post({type:"image",data:d}))}
-async function toggleRec(){
-if(mr&&mr.state=="recording"){mr.stop();return}
-try{let s=await navigator.mediaDevices.getUserMedia({audio:true});
-chunks=[];mr=new MediaRecorder(s);
-mr.ondataavailable=e=>chunks.push(e.data);
-mr.onstop=()=>{s.getTracks().forEach(t=>t.stop());
-$("mic").textContent="🎤";$("mic").style.background="#25d366";
-let r=new FileReader();
-r.onload=()=>post({type:"audio",data:[STRIPPED]
-r.readAsDataURL(new Blob(chunks,{type:mr.mimeType}))};
-mr.start();$("mic").textContent="⏹️";$("mic").style.background="#e53935";
-alert("রেকর্ড চলতেছে, শেষ অইলে আবার ⏹️ বাটনে মারো")}
-catch(e){alert("মাইকের Allow মারো")}}
-async function makePC(t){pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
-let s=await navigator.mediaDevices.getUserMedia({audio:true,video:t=="video"});
-s.getTracks().forEach(x=>pc.addTrack(x,s));$("local").srcObject=s;
-pc.ontrack=e=>$("remote").srcObject=e.streams[0];
-pc.onicecandidate=e=>{if(e.candidate)req("/signals/"+cp+"/cand/"+me.num,"POST",e.candidate)}}
-async function pollCand(){let d=await req("/signals/"+me.num+"/cand/"+cp)||{};
-for(let k in d)if(!seen[k]){seen[k]=1;try{await pc.addIceCandidate(d[k])}catch(e){}}}
-async function startCall(t){cp=peer.num;seen={};
-await req("/signals/"+cp,"DELETE");await req("/signals/"+me.num,"DELETE");
-show("call");$("callT").textContent=peer.name+"-রে কল যার...";
-try{await makePC(t)}catch(e){alert("Allow মারো");return location.reload()}
+if(m.from==me.num){let k=document.createElement("div");k.className="tick"+(m.read?" blue":"");
+k.textContent=m.read?"✓✓":"✓";d.appendChild(k)}
+let ac=document.createElement("div");ac.className="acts";
+ac.innerHTML="<span>↩️</span>"+(m.from==me.num?"<span>🗑️</span>":"");
+ac.children[0].onclick=()=>{replyTo=m.text||(m.img?"📷 ফটো":"🎤 ভয়েস");
+$("replyTxt").textContent="উত্তর: "+replyTo;$("replyBar").style.display="block";$("text").focus()};
+if(ac.children[1])ac.children[1].onclick=async()=>{if(confirm("মুছিলাইতাম নি?")){await req(room()+"/"+id,"DELETE");d.remove()}};
+d.appendChild(ac);seen[id]=d;$("msgs").appendChild(d);$("msgs").scrollTop=99999})}
+function cancelReply(){replyTo="";$("replyBar").style.display="none"}
+function typing(){if(Date.now()-lastTyp>1500){lastTyp=Date.now();req("/typing/"+me.num+"_"+peer,"PUT",Date.now())}}
+async function post(m){m.from=me.num;m.to=peer;m.read=false;if(replyTo)m.reply=replyTo;cancelReply();
+await req(room(),"POST",m);load()}
+function sendMsg(){let t=$("text").value.trim();if(!t)return;$("text").value="";post({text:t})}
+function sendPhoto(x){if(x.files[0])shrink(x.files[0],700,d=>post({img:d}))}
+async function toggleRec(){if(mr&&mr.state=="recording")return mr.stop();
+let st=await navigator.mediaDevices.getUserMedia({audio:true});chunks=[];mr=new MediaRecorder(st);
+mr.ondataavailable=e=>chunks.push(e.data);mr.onstop=()=>{st.getTracks().forEach(t=>t.stop());$("mic").textContent="🎤";
+let r=new FileReader();r.onload=()=>post({audio:r.result});r.readAsDataURL(new Blob(chunks,{type:mr.mimeType}))};
+mr.start();$("mic").textContent="⏹️"}
+const RTC={iceServers:[{urls:"stun:stun.l.google.com:19302"}]};
+async function media(kind){let st=await navigator.mediaDevices.getUserMedia({audio:true,video:kind=="video"});
+$("local").srcObject=st;return st}
+function newPC(){pc=new RTCPeerConnection(RTC);pc.ontrack=e=>$("remote").srcObject=e.streams[0];
+pc.onicecandidate=e=>{if(e.candidate)req("/calls/"+cp+"/ice/"+me.num,"POST",e.candidate.toJSON())}}
+async function startCall(kind){cp=me.num;show("call");$("callT").textContent="কল যার...";newPC();
+let st=await media(kind);st.getTracks().forEach(t=>pc.addTrack(t,st));
 let o=await pc.createOffer();await pc.setLocalDescription(o);
-await req("/signals/"+cp+"/offer","PUT",{from:me.num,fromName:me.name,type:t,sdp:o.sdp,time:Date.now()});
-setInterval(async()=>{let a=await req("/signals/"+me.num+"/answer");
-if(a&&!pc.currentRemoteDescription)await pc.setRemoteDescription({type:"answer",sdp:a.sdp});
-pollCand()},1500)}
-async function checkIn(){if(!me||pc||pend)return;let o=await req("/signals/"+me.num+"/offer");
-if(o&&o.time>handled){pend=o;$("inT").textContent=o.fromName+" কল দিরা";
-$("incoming").style.display="block"}}
-async function acceptCall(){let o=pend;pend=null;handled=o.time;
-$("incoming").style.display="none";cp=o.from;seen={};show("call");
-try{await makePC(o.type)}catch(e){alert("Allow মারো");return location.reload()}
-await pc.setRemoteDescription({type:"offer",sdp:o.sdp});
-let a=await pc.createAnswer();await pc.setLocalDescription(a);
-await req("/signals/"+cp+"/answer","PUT",{sdp:a.sdp});setInterval(pollCand,1500)}
-async function rejectCall(){handled=pend.time;pend=null;$("incoming").style.display="none";
-await req("/signals/"+me.num+"/offer","DELETE")}
-async function endCall(){await req("/signals/"+cp,"DELETE");
-await req("/signals/"+me.num,"DELETE");location.reload()}
-if(me){start();showList()}else show("login");
+await req("/calls/"+cp,"PUT",{from:me.num,to:peer,kind,offer:o,at:Date.now()});pollCall()}
+async function pollCall(){let c=await req("/calls/"+cp);if(!c)return endCall(true);
+if(c.answer&&!pc.currentRemoteDescription)await pc.setRemoteDescription(c.answer);
+let ice=await req("/calls/"+cp+"/ice/"+peer)||{};
+for(let k in ice)try{await pc.addIceCandidate(ice[k])}catch(e){}
+if($("call").style.display=="block")setTimeout(pollCall,1500)}
+async function checkCall(){if(!me)return;let calls=await req("/calls")||{};
+for(let k in calls){let c=calls[k];if(c.to==me.num&&c.at>handled&&Date.now()-c.at<60000){
+handled=c.at;pend={k,c};$("inT").textContent=(c.kind=="video"?"🎥 ভিডিও":"📞 অডিও")+" কল আইছে!";
+$("incoming").style.display="block"}}setTimeout(checkCall,3000)}
+async function acceptCall(){$("incoming").style.display="none";cp=pend.k;peer=pend.c.from;
+show("call");newPC();let st=await media(pend.c.kind);st.getTracks().forEach(t=>pc.addTrack(t,st));
+await pc.setRemoteDescription(pend.c.offer);let a=await pc.createAnswer();await pc.setLocalDescription(a);
+await req("/calls/"+cp+"/answer","PUT",a);pollCall()}
+function rejectCall(){$("incoming").style.display="none";req("/calls/"+pend.k,"DELETE")}
+function endCall(silent){if(pc)pc.close();pc=null;if(cp&&!silent)req("/calls/"+cp,"DELETE");
+[$("local"),$("remote")].forEach(v=>{if(v.srcObject)v.srcObject.getTracks().forEach(t=>t.stop())});
+peer?openChat(peer,$("title").textContent):showList()}
+setInterval(heartbeat,5000);checkCall();me?showList():show("login");
 </script></body></html>
