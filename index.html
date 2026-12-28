@@ -1,31 +1,45 @@
-stop=()=>{st.getTracks().forEach(t=>t.stop());$("mic").textContent="🎤";
-let r=new FileReader();r.onload=()=>post({audio:r.result});r.readAsDataURL(new Blob(chunks,{type:mr.mimeType}))};
-mr.start();$("mic").textContent="⏹️"}
-const RTC={iceServers:[{urls:"stun:stun.l.google.com:19302"}]};
-async function media(kind){let st=await navigator.mediaDevices.getUserMedia({audio:true,video:kind=="video"});
-$("local").srcObject=st;return st}
-function newPC(){pc=new RTCPeerConnection(RTC);pc.ontrack=e=>$("remote").srcObject=e.streams[0];
-pc.onicecandidate=e=>{if(e.candidate)req("/calls/"+cp+"/ice/"+me.num,"POST",e.candidate.toJSON())}}
-async function startCall(kind){cp=me.num;show("call");$("callT").textContent="কল যার...";newPC();
-let st=await media(kind);st.getTracks().forEach(t=>pc.addTrack(t,st));
-let o=await pc.createOffer();await pc.setLocalDescription(o);
-await req("/calls/"+cp,"PUT",{from:me.num,to:peer,kind,offer:o,at:Date.now()});pollCall()}
-async function pollCall(){let c=await req("/calls/"+cp);if(!c)return endCall(true);
-if(c.answer&&!pc.currentRemoteDescription)await pc.setRemoteDescription(c.answer);
-let ice=await req("/calls/"+cp+"/ice/"+peer)||{};
-for(let k in ice)try{await pc.addIceCandidate(ice[k])}catch(e){}
-if($("call").style.display=="block")setTimeout(pollCall,1500)}
-async function checkCall(){if(!me)return;let calls=await req("/calls")||{};
-for(let k in calls){let c=calls[k];if(c.to==me.num&&c.at>handled&&Date.now()-c.at<60000){
-handled=c.at;pend={k,c};$("inT").textContent=(c.kind=="video"?"🎥 ভিডিও":"📞 অডিও")+" কল আইছে!";
-$("incoming").style.display="block"}}setTimeout(checkCall,3000)}
-async function acceptCall(){$("incoming").style.display="none";cp=pend.k;peer=pend.c.from;
-show("call");newPC();let st=await media(pend.c.kind);st.getTracks().forEach(t=>pc.addTrack(t,st));
-await pc.setRemoteDescription(pend.c.offer);let a=await pc.createAnswer();await pc.setLocalDescription(a);
-await req("/calls/"+cp+"/answer","PUT",a);pollCall()}
-function rejectCall(){$("incoming").style.display="none";req("/calls/"+pend.k,"DELETE")}
-function endCall(silent){if(pc)pc.close();pc=null;if(cp&&!silent)req("/calls/"+cp,"DELETE");
-[$("local"),$("remote")].forEach(v=>{if(v.srcObject)v.srcObject.getTracks().forEach(t=>t.stop())});
-peer?openChat(peer,$("title").textContent):showList()}
-setInterval(heartbeat,5000);checkCall();me?showList():show("login");
-</script></body></html>
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Chat App</title>
+<script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
+<style>
+body{font-family:sans-serif;margin:0;background:#ece5dd}
+#top{background:#075e54;color:#fff;padding:15px;font-size:20px}
+#msgs{height:70vh;overflow:auto;padding:10px}
+.msg{background:#fff;padding:8px 12px;margin:6px;border-radius:10px;max-width:80%}
+#bar{display:flex;padding:10px;gap:8px}
+input{flex:1;padding:12px;border-radius:20px;border:1px solid #ccc;font-size:16px}
+button{background:#25d366;color:#fff;border:0;padding:12px 18px;border-radius:20px;font-size:16px}
+</style>
+</head>
+<body>
+<div id="top">💬 My Chat App</div>
+<div id="msgs"></div>
+<div id="bar">
+<input id="name" placeholder="তুমার নাম" style="flex:0.4">
+<input id="text" placeholder="মেসেজ লেখো">
+<button onclick="send()">পাঠাও</button>
+</div>
+<script>
+const gun=Gun(['https://gun-manhattan.herokuapp.com/gun']);
+const chat=gun.get('mychatapp-ayra-2026');
+function send(){
+  const n=document.getElementById('name').value||'বন্ধু';
+  const t=document.getElementById('text').value.trim();
+  if(!t)return;
+  chat.set({name:n,text:t,time:Date.now()});
+  document.getElementById('text').value='';
+}
+chat.map().on(function(d){
+  if(!d||!d.text)return;
+  const div=document.createElement('div');
+  div.className='msg';
+  div.textContent=d.name+': '+d.text;
+  document.getElementById('msgs').appendChild(div);
+});
+</script>
+</body>
+</html>
